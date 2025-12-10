@@ -1,0 +1,105 @@
+version: "3.8"
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - products
+      - users
+      - orders
+
+  products:
+    build:
+      context: ./products
+      dockerfile: Dockerfile
+    image: wuri/products:latest
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db_products:5432/productsdb
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=2885351
+    depends_on:
+      db_products:
+        condition: service_healthy
+    ports:
+      - "8002:8002"
+
+  db_products:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: productsdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 2885351
+    volumes:
+      - products_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d productsdb"]
+      interval: 5s
+      retries: 5
+
+  users:
+    build:
+      context: ./users
+      dockerfile: Dockerfile
+    image: wuri/users:latest
+    ports:
+      - "8001:8001"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db_users:5432/usersdb
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=2885351
+    depends_on:
+      db_users:
+        condition: service_healthy
+
+  db_users:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: usersdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 2885351
+    volumes:
+      - users_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d usersdb"]
+      interval: 5s
+      retries: 5
+
+  orders:
+    build:
+      context: ./orders
+      dockerfile: Dockerfile
+    image: wuri/orders:latest
+    ports:
+      - "8003:8003"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db_orders:5432/ordersdb
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=2885351
+    depends_on:
+      db_orders:
+        condition: service_healthy
+
+  db_orders:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ordersdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 2885351
+    volumes:
+      - orders_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ordersdb"]
+      interval: 5s
+      retries: 5
+
+volumes:
+  products_db_data:
+  users_db_data:
+  orders_db_data:
+
